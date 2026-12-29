@@ -9,7 +9,7 @@ const rnd=(a,b)=>{let n=Math.sin(a*127.1+b*311.7)*43758.5453;return n-Math.floor
 function xy(lat,lon){return [(lon-mid[1])*Math.cos(mid[0]*Math.PI/180)*111320,(lat-mid[0])*111320]}
 function project(lat,lon){let [a,b]=xy(lat,lon);return [a*Math.cos(angle)-b*Math.sin(angle),a*Math.sin(angle)+b*Math.cos(angle)]}
 function fit(){let pts=[[b.s,b.w],[b.s,b.e],[b.n,b.w],[b.n,b.e]].map(p=>project(...p));let xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);let scale=Math.min((c.width-30)/(Math.max(...xs)-Math.min(...xs)),(c.height-30)/(Math.max(...ys)-Math.min(...ys)))*zoom;return p=>{let [a,d]=project(...p);return [Math.round(c.width/2+pan[0]+a*scale),Math.round(c.height/2+pan[1]-d*scale*.72)]}}
-function path(ctx,pts,f){ctx.beginPath();pts.forEach((p,i)=>{let q=f(p);i?ctx.lineTo(...q):ctx.moveTo(...q)})}
+function path(ctx,pts,f){ctx.beginPath();pts.forEach((p,i)=>{let q=f([p.lat,p.lon]);i?ctx.lineTo(...q):ctx.moveTo(...q)})}
 function draw(){if(!terrain)return; x.imageSmoothingEnabled=false;x.drawImage(terrain,0,0,c.width,c.height);let f=fit();if(!features.length)return;
 let roads=features.filter(e=>e.tags.highway),waters=features.filter(e=>e.tags.waterway||e.tags.natural==='water'||e.tags.water);
 for(let e of waters){path(x,e.geometry,f);if(e.tags.natural==='water'||e.tags.water){x.fillStyle='#77999a';x.fill();x.strokeStyle='#526e6b';x.lineWidth=2;x.stroke()}else{x.strokeStyle='#789a9b';x.lineWidth=e.tags.waterway==='river'?5:2;x.stroke()}}
