@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Клиповск</title>
-<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8dbce0}svg{display:block;width:100%;height:100%}</style></head>
-<body><svg viewBox="0 0 800 700" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-label="Клиповск - три улицы и подъездная дорога">
-<defs><linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#6da8d5"/><stop offset="1" stop-color="#c5e3ef"/></linearGradient></defs>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8dbce0}svg{display:block;width:100%;height:100%}button{position:fixed;top:12px;right:12px;padding:10px 14px;border:1px solid #fff8;border-radius:6px;background:#29392e;color:white;font:16px system-ui;cursor:pointer}button[aria-pressed=true]{background:#356e43}</style></head>
+<body><button id="gridToggle" aria-pressed="false">Сетка: выкл.</button><svg viewBox="0 0 800 700" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-label="Клиповск - три улицы и подъездная дорога">
+<defs><linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#6da8d5"/><stop offset="1" stop-color="#c5e3ef"/></linearGradient><pattern id="gridPattern" x="-260" y="-220" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#233b24" stroke-opacity=".55" stroke-width="1" vector-effect="non-scaling-stroke"/></pattern></defs>
 <path fill="url(#sky)" d="M0 0H800V210H0Z"/><path fill="#78a85b" d="M0 210H800V700H0Z"/>
 <g transform="matrix(.78 -.28 .45 .32 400 400)">
 <path d="M-260 -220H260V220H-260Z" fill="#86b866"/>
@@ -10,4 +10,4 @@
 <g fill="none" stroke="#a7a5a0" stroke-width="34" stroke-linecap="square"><path d="M-205 -145H205M-205 0H205M-205 145H205M-205 -145V260"/></g>
 <g fill="none" stroke="#51545a" stroke-width="26" stroke-linecap="square"><path d="M-205 -145H205M-205 0H205M-205 145H205M-205 -145V260"/></g>
 <g fill="none" stroke="#e6dba9" stroke-width="2.5" stroke-dasharray="12 10"><path d="M-205 -145H205M-205 0H205M-205 145H205M-205 -145V260"/></g>
-</g></svg></body></html>
+<path id="grid" d="M-260 -220H260V220H-260Z" fill="url(#gridPattern)" pointer-events="none" style="display:none"/></g></svg><script>const button=document.getElementById('gridToggle'),grid=document.getElementById('grid');button.addEventListener('click',()=>{const enabled=button.getAttribute('aria-pressed')!=='true';button.setAttribute('aria-pressed',String(enabled));button.textContent=enabled?'Сетка: вкл.':'Сетка: выкл.';grid.style.display=enabled?'':'none'});</script></body></html>
