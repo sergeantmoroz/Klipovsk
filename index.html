@@ -1,14 +1,13 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Клиповск</title>
-<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87bce0}canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pixelated}</style></head>
-<body><canvas id="world"></canvas><script>
-const c=document.getElementById('world'),x=c.getContext('2d');let zoom=1,panX=0,panY=0,drag=null;
-function poly(points,color){x.fillStyle=color;x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill()}
-function road(a,b,w){let dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),nx=-dy/l,ny=dx/l;poly([[a[0]+nx*w,a[1]+ny*w],[b[0]+nx*w,b[1]+ny*w],[b[0]-nx*w,b[1]-ny*w],[a[0]-nx*w,a[1]-ny*w]],'#a7a5a0');poly([[a[0]+nx*(w-4),a[1]+ny*(w-4)],[b[0]+nx*(w-4),b[1]+ny*(w-4)],[b[0]-nx*(w-4),b[1]-ny*(w-4)],[a[0]-nx*(w-4),a[1]-ny*(w-4)]],'#51545a')}
-function line(a,b){x.strokeStyle='#e6dba9';x.lineWidth=2;x.setLineDash([12,10]);x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke();x.setLineDash([])}
-function draw(){let w=c.width,h=c.height;x.clearRect(0,0,w,h);let sky=x.createLinearGradient(0,0,0,h*.38);sky.addColorStop(0,'#5e9dd1');sky.addColorStop(1,'#c7e4f0');x.fillStyle=sky;x.fillRect(0,0,w,h*.4);x.fillStyle='#78a85b';x.fillRect(0,h*.4,w,h*.6);x.save();x.translate(w/2+panX,h*.67+panY);x.scale(zoom,zoom);
-const p=(a,b)=>[a*.78+b*.45,-a*.28+b*.32];let corners=[p(-260,-220),p(260,-220),p(260,220),p(-260,220)];poly(corners,'#86b866');poly([p(-260,205),p(260,205),p(260,220),p(-260,220)],'#547d42');
-let streets=[-145,0,145];for(let y of streets)road(p(-205,y),p(205,y),13);road(p(-205,-165),p(-205,260),13);for(let y of streets)line(p(-190,y),p(195,y));line(p(-205,160),p(-205,255));x.restore()}
-function resize(){let d=devicePixelRatio||1;c.width=Math.round(innerWidth*d);c.height=Math.round(innerHeight*d);x.setTransform(d,0,0,d,0,0);draw()}
-c.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,panX,panY];c.setPointerCapture(e.pointerId)});c.addEventListener('pointermove',e=>{if(drag){panX=drag[2]+e.clientX-drag[0];panY=drag[3]+e.clientY-drag[1];draw()}});c.addEventListener('pointerup',()=>drag=null);c.addEventListener('pointercancel',()=>drag=null);c.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom*(e.deltaY<0?1.1:.9)));draw()},{passive:false});window.addEventListener('resize',resize);resize();
-</script></body></html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Клиповск</title>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8dbce0}svg{display:block;width:100%;height:100%}</style></head>
+<body><svg viewBox="0 0 800 700" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-label="Клиповск - три улицы и подъездная дорога">
+<defs><linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#6da8d5"/><stop offset="1" stop-color="#c5e3ef"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H800V210H0Z"/><path fill="#78a85b" d="M0 210H800V700H0Z"/>
+<g transform="matrix(.78 -.28 .45 .32 400 400)">
+<path d="M-260 -220H260V220H-260Z" fill="#86b866"/>
+<path d="M-260 205H260V220H-260Z" fill="#547d42"/>
+<g fill="none" stroke="#a7a5a0" stroke-width="34" stroke-linecap="square"><path d="M-205 -145H205M-205 0H205M-205 145H205M-205 -145V260"/></g>
+<g fill="none" stroke="#51545a" stroke-width="26" stroke-linecap="square"><path d="M-205 -145H205M-205 0H205M-205 145H205M-205 -145V260"/></g>
+<g fill="none" stroke="#e6dba9" stroke-width="2.5" stroke-dasharray="12 10"><path d="M-205 -145H205M-205 0H205M-205 145H205M-205 -145V260"/></g>
+</g></svg></body></html>
