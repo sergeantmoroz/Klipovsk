@@ -152,4 +152,76 @@ const rainCodes=[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99],snowCodes=[71,
 function applyWeather(data){const {temperature_2m:temp,weather_code:code}=data.current;if(!Number.isFinite(temp)||!Number.isFinite(code))throw Error('Некорректная погода');document.querySelector('#weatherText').textContent=(labels[code]||'Погода')+', '+Math.round(temp)+' °C';particles(snowCodes.includes(code)?'snow':rainCodes.includes(code)?'rain':'');const rise=data.daily?.sunrise?.[0],set=data.daily?.sunset?.[0];if(rise&&set){const hours=v=>{const [h,m]=v.slice(11).split(':').map(Number);return h+m/60};sun={date:rise.slice(0,10),rise:hours(rise),set:hours(set)};updateClock()}}
 async function getWeather(){try{const cached=JSON.parse(sessionStorage.getItem('klipovsk-weather')||'null');if(cached&&Date.now()-cached.time<1800000)applyWeather(cached.data)}catch{}try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=55.7558&longitude=37.6176&current=temperature_2m,weather_code&daily=sunrise,sunset&forecast_days=1&timezone=Europe%2FMoscow',{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error();const data=await r.json();applyWeather(data);try{sessionStorage.setItem('klipovsk-weather',JSON.stringify({time:Date.now(),data}))}catch{}}catch{if(!effect&&!document.querySelector('#weatherText').textContent.includes('°C'))document.querySelector('#weatherText').textContent='Погода Москвы недоступна'}}
 getWeather();setInterval(getWeather,600000);
+</script>
+<script id="klipovsk-3d-models-v1">
+(function(){
+ const NS='http://www.w3.org/2000/svg';
+ const configs={
+ tower:{h:112,front:'#b6ad91',side:'#827c68',roof:'#777b73',rows:12,cols:5},
+ old:{h:47,front:'#c4b397',side:'#8d806b',roof:'#686a65',rows:5,cols:5},
+ cottage:{h:24,front:'#a68a62',side:'#746044',roof:'#77534a',rows:1,cols:3}
+ };
+ function poly(p,pts,fill,stroke='none',sw=.6){const e=document.createElementNS(NS,'polygon');e.setAttribute('points',pts.map(q=>q.join(',')).join(' '));e.setAttribute('fill',fill);e.setAttribute('stroke',stroke);e.setAttribute('stroke-width',sw);p.append(e);return e}
+ function line(p,pts,color,width=.6){const e=document.createElementNS(NS,'polyline');e.setAttribute('points',pts.map(q=>q.join(',')).join(' '));e.setAttribute('fill','none');e.setAttribute('stroke',color);e.setAttribute('stroke-width',width);p.append(e)}
+ function lerp(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t)}
+ function facade(p,a,b,h,c,side=false){
+  const at=(u,v)=>{const q=lerp(a,b,u);return [q[0],q[1]-h*v]};
+  poly(p,[a,b,at(1,1),at(0,1)],side?c.side:c.front,'#665f50');
+  const cols=side?2:c.cols,rows=c.rows;
+  for(let row=0;row<rows;row++){
+   const v=(row+.43)/rows,top=v+.32/rows;
+   for(let col=0;col<cols;col++){
+    const u=(col+.23)/cols,r=(col+.70)/cols;
+    poly(p,[at(u,v),at(r,v),at(r,top),at(u,top)],'#52696b','#d8d1b9',.65);
+    line(p,[at((u+r)/2,v),at((u+r)/2,top)],'#d8d1b9',.35);
+    line(p,[at(u,(v+top)/2),at(r,(v+top)/2)],'#d8d1b9',.3);
+    line(p,[at(u+.025,top-.025),at(r-.025,top-.025)],'#a3b2a7',.45);
+    if(!side&&col%2===1&&rows>1){
+     const lo=(row+.06)/rows,hi=(row+.40)/rows,bu=(col+.12)/cols,br=(col+.83)/cols;
+     poly(p,[at(bu,lo),at(br,lo),at(br,hi),at(bu,hi)],'#777d73','#5b5e54');
+     poly(p,[at(bu,lo+.09/rows),at(br,lo+.09/rows),at(br,hi-.04/rows),at(bu,hi-.04/rows)],'#8d9991','#d8d1b9',.4);
+     for(let k=1;k<4;k++)line(p,[at(bu+(br-bu)*k/4,lo+.09/rows),at(bu+(br-bu)*k/4,hi-.04/rows)],'#d8d1b9',.35);
+    }
+   }
+   if(row>0)line(p,[at(0,row/rows),at(1,row/rows)],'#756e5b',.5);
+  }
+  if(rows>1)for(let k=1;k<cols;k++)line(p,[at(k/cols,0),at(k/cols,1)],'#8b8068',.5);
+ }
+ function sprite(type){
+  const c=configs[type],s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 160 170');s.setAttribute('width',160);s.setAttribute('height',170);s.setAttribute('overflow','visible');
+  const g=document.createElementNS(NS,'g');s.append(g);
+  const A=[18,137],B=[104,153],C=[143,132],D=[57,116],rise=c.h,top=p=>[p[0],p[1]-rise];
+  const shadow=document.createElementNS(NS,'ellipse');shadow.setAttribute('cx',88);shadow.setAttribute('cy',145);shadow.setAttribute('rx',61);shadow.setAttribute('ry',16);shadow.setAttribute('transform','rotate(7 88 145)');shadow.setAttribute('fill','#27372a');shadow.setAttribute('opacity','.28');g.append(shadow);
+  facade(g,A,B,rise,c);facade(g,B,C,rise,c,true);
+  if(type==='cottage'){
+   const r1=[(A[0]+D[0])/2,(A[1]+D[1])/2-rise-17],r2=[(B[0]+C[0])/2,(B[1]+C[1])/2-rise-17];
+   poly(g,[top(A),top(B),r2,r1],'#926c5b','#59463e');
+   poly(g,[top(B),top(C),r2],'#62463e','#59463e');
+   poly(g,[top(A),r1,top(D)],'#a88d69','#59463e');
+   line(g,[top(A),top(B),top(C)],'#c0b49a',1);
+   const a=lerp(A,B,.43),b=lerp(A,B,.57);
+   poly(g,[a,b,[b[0],b[1]-10],[a[0],a[1]-10]],'#594b3b','#c7b393');
+  }else{
+   poly(g,[top(A),top(B),top(C),top(D)],c.roof,'#5d6259');
+   const q=(p,x,y)=>[p[0]+x,p[1]+y];
+   poly(g,[q(top(A),7,1),q(top(B),-8,1),q(top(C),-7,1),q(top(D),7,1)],'#8b8b7b','#62665c');
+   for(let k=0;k<3;k++){const x=42+k*19,y=top(A)[1]+7+k*3.5;poly(g,[[x,y],[x+11,y+2],[x+15,y],[x+4,y-2]],'#555c57','#c2bd9f')}
+   if(type==='tower'){
+    poly(g,[[76,top(A)[1]+10],[86,top(A)[1]+12],[86,top(A)[1]+6],[76,top(A)[1]+4]],'#b6ae92','#666657');
+    poly(g,[[86,top(A)[1]+12],[91,top(A)[1]+9],[91,top(A)[1]+3],[86,top(A)[1]+6]],'#827c68','#666657');
+   }
+   const a=lerp(A,B,.44),b=lerp(A,B,.56);
+   poly(g,[a,b,[b[0],b[1]-11],[a[0],a[1]-11]],'#4e5551','#d0c4a4');
+  }
+  return s;
+ }
+ const sprites={};
+ for(const type of Object.keys(configs))sprites[type]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(sprite(type)));
+ make=function(o){
+  const im=document.createElementNS(NS,'image'),dims={tower:[75,85],old:[65,43],cottage:[42,38]},d=dims[o.type];
+  if(!d)return im;
+  im.setAttribute('href',sprites[o.type]);im.setAttribute('x',-d[0]/2);im.setAttribute('y',-d[1]);im.setAttribute('width',d[0]);im.setAttribute('height',d[1]);im.setAttribute('preserveAspectRatio','none');im.setAttribute('transform','translate('+o.x+' '+o.y+')');im.classList.add('placed');return im;
+ };
+ render();
+})();
 </script></html>
