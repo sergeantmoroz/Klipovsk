@@ -17,41 +17,97 @@ let gridOn=false,mode=null,objects=[];
 const step=20,origin={x:-600,y:-440},bounds={x:-600,y:-440,w:1200,h:880};
 const sizes={tower:[75,85],cottage:[42,38],old:[65,43]};
 const footprints={tower:[60,40],cottage:[40,40],old:[60,40]};
-const roads=[...[-260,-60,140,340].map(y=>({x:-420,y:y-18,w:960,h:36})),...[-400,-160,80,320,520].map(x=>({x:x-18,y:-278,w:36,h:636}))];
-const river=[[-510,-440],[-470,-340],[-500,-260],[-440,-180],[-460,-80],[-390,20],[-410,120],[-340,220],[-360,320],[-280,440]];
-const lake={x:-490,y:310,rx:75,ry:65};
+
+const xs=[-420,-220,20,260,460],ys=[-300,-100,100,300];
+const roads=[...ys.map(y=>({x:-470,y:y-(Math.abs(y)===100?20:14),w:960,h:Math.abs(y)===100?40:28,main:Math.abs(y)===100})),...xs.map(x=>({x:x-(x===20?22:14),y:-340,w:x===20?44:28,h:680,main:x===20})),{x:460,y:-314,w:80,h:28},{x:460,y:286,w:80,h:28}];
+const circles=[{x:20,y:-100,r:27},{x:20,y:100,r:27},{x:20,y:300,r:25}];
+const river=[[540,-440],[530,-350],[550,-250],[530,-150],[550,-50],[540,50],[560,150],[540,250],[510,330],[450,370],[340,350],[220,370],[100,350],[-40,370],[-170,350],[-300,380],[-450,370],[-600,390]];
+const lake={x:-510,y:310,rx:62,ry:45};
 const zones=[
-{id:'admin',name:'Администрация',type:'admin',x:-130,y:-230,w:100,h:120},
-{id:'hospital',name:'Больница',type:'social',x:110,y:-230,w:140,h:120},
-{id:'police',name:'Полиция',type:'service',x:110,y:-30,w:100,h:120},
-{id:'fire',name:'Пожарная часть',type:'service',x:350,y:-30,w:140,h:120},
-{id:'shop',name:'Магазины',type:'shop',x:-370,y:-30,w:140,h:120},
-{id:'play1',name:'Детская площадка',type:'social',x:-130,y:170,w:100,h:120},
-{id:'play2',name:'Детская площадка',type:'social',x:350,y:170,w:140,h:120}
-];
+{id:'admin',name:'Администрация',type:'admin',x:-180,y:-280,w:160,h:140},
+{id:'hospital',name:'Больница',type:'social',x:60,y:-280,w:180,h:140},
+{id:'police',name:'Полиция',type:'service',x:60,y:-80,w:160,h:140},
+{id:'fire',name:'Пожарная часть',type:'service',x:300,y:-80,w:120,h:140},
+{id:'shop',name:'Магазины',type:'shop',x:-180,y:-80,w:160,h:140},
+{id:'school',name:'Школа',type:'social',x:-380,y:120,w:140,h:140},
+{id:'play1',name:'Детская площадка',type:'social',x:-180,y:120,w:160,h:140},
+{id:'play2',name:'Детская площадка',type:'social',x:300,y:120,w:120,h:140}];
 const zoneColors={admin:'#d36b60',social:'#5c91c5',service:'#9c70bd',shop:'#d4b14e'};
 const riverPath='M'+river.map(p=>p.join(' ')).join('L');
-const lakePath='M-565 310 Q-560 250 -505 245 Q-445 230 -420 285 Q-390 335 -440 365 Q-495 395 -545 360 Q-575 345 -565 310Z';
+const lakePath='M-565 310Q-555 265 -510 265Q-460 270 -455 310Q-460 350 -510 355Q-555 350 -565 310Z';
 function svgEl(tag,attrs={},parent){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(parent)parent.append(e);return e}
 function distanceToRiver(x,y){let best=Infinity;for(let i=1;i<river.length;i++){const [x1,y1]=river[i-1],[x2,y2]=river[i],dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((x-x1)*dx+(y-y1)*dy)/(dx*dx+dy*dy)));best=Math.min(best,Math.hypot(x-x1-t*dx,y-y1-t*dy))}return best}
 function tree(x,y,kind){const g=svgEl('g',{transform:`translate(${x} ${y})`},scenery);svgEl('ellipse',{cx:3,cy:5,rx:8,ry:4,fill:'#425d37',opacity:.45},g);svgEl('path',{d:'M0 0V-22',stroke:'#66543b','stroke-width':3},g);if(kind==='pine'){svgEl('path',{d:'M0 -43L-11 -10H11Z',fill:'#426b3c',stroke:'#345330','stroke-width':1},g);svgEl('path',{d:'M0 -35L-7 -16H7Z',fill:'#587d49'},g)}else{svgEl('circle',{cy:-28,r:13,fill:kind==='birch'?'#9cae58':'#638344',stroke:'#486b38','stroke-width':1},g);svgEl('circle',{cx:-5,cy:-32,r:7,fill:'#8ba34f'},g)}}
-function drawMap(){const terrain=document.querySelector('#terrain'),rl=document.querySelector('#roadsLayer'),pl=document.querySelector('#parcels');
-svgEl('path',{d:riverPath,fill:'none',stroke:'#d6c68c','stroke-width':70,'stroke-linecap':'round','stroke-linejoin':'round'},terrain);
-svgEl('path',{d:riverPath,fill:'none',stroke:'#4f8294','stroke-width':54,'stroke-linecap':'round','stroke-linejoin':'round'},terrain);
-svgEl('path',{d:riverPath,fill:'none',stroke:'#82a8ad','stroke-width':2,'stroke-dasharray':'12 18','stroke-linecap':'round'},terrain);
-svgEl('path',{d:lakePath,fill:'#4f8294',stroke:'#d6c68c','stroke-width':7},terrain);
-let seed=1987;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
-for(let i=0;i<1800;i++){const x=-600+rand()*1200,y=-440+rand()*880;if(distanceToRiver(x,y)<42||Math.hypot((x-lake.x)/lake.rx,(y-lake.y)/lake.ry)<1.15)continue;svgEl('circle',{cx:x,cy:y,r:1+rand()*2,fill:i%3?'#718e4d':'#a0a75c',opacity:.55},terrain)}
-for(const r of roads){svgEl('rect',{...r,fill:'#a9a59a',stroke:'#77776e','stroke-width':1},rl);svgEl('rect',{x:r.x+(r.w>r.h?0:5),y:r.y+(r.w>r.h?5:0),width:r.w-(r.w>r.h?0:10),height:r.h-(r.w>r.h?10:0),fill:'#656969'},rl);svgEl('path',{d:r.w>r.h?`M${r.x} ${r.y+r.h/2}h${r.w}`:`M${r.x+r.w/2} ${r.y}v${r.h}`,stroke:'#d6cf9e','stroke-width':1.5,'stroke-dasharray':'10 10'},rl)}
-for(const z of zones){const g=svgEl('g',{},pl);svgEl('rect',{x:z.x,y:z.y,width:z.w,height:z.h,fill:zoneColors[z.type],'fill-opacity':.14,stroke:zoneColors[z.type],'stroke-width':2,'stroke-dasharray':'7 4'},g);const t=svgEl('text',{x:z.x+z.w/2,y:z.y+z.h/2,'text-anchor':'middle','font-size':z.w<110?8:9,fill:'#33402c','font-weight':'bold','paint-order':'stroke',stroke:'#e1d7a4','stroke-width':2},g);t.textContent=z.name}
-for(let i=0;i<620;i++){const x=-600+rand()*1200,y=-440+rand()*880;const forest=x< -530||y< -360||x>550;const park=Math.hypot(x-lake.x,y-lake.y)<125;const nearRoad=roads.some(r=>x>r.x-10&&x<r.x+r.w+10&&y>r.y-10&&y<r.y+r.h+10);const zone=zones.some(z=>x>z.x-10&&x<z.x+z.w+10&&y>z.y-10&&y<z.y+z.h+10);if((forest||park)&&!nearRoad&&!zone&&distanceToRiver(x,y)>38&&Math.hypot((x-lake.x)/lake.rx,(y-lake.y)/lake.ry)>1.1)tree(x,y,i%3===0?'pine':i%3===1?'birch':'leaf')}
-for(const y of [-260,-60,140,340]){for(const x of [-400,-160,80,320,520]){for(let k=-2;k<=2;k++){svgEl('path',{d:`M${x-13} ${y+k*5}h26`,stroke:'#d9d6c6','stroke-width':2},scenery)}}}for(const y of [-260,-60,140,340]){const p=river.reduce((best,p)=>Math.abs(p[1]-y)<Math.abs(best[1]-y)?p:best,river[0]);if(Math.abs(p[1]-y)<25){svgEl('path',{d:`M${p[0]-36} ${y-20}h72M${p[0]-36} ${y+20}h72`,stroke:'#77776e','stroke-width':3},scenery)}}
-const pier=svgEl('path',{d:'M-570 310h55m-55 -8v16m55 -16v16',stroke:'#74543c','stroke-width':4},scenery);const label=svgEl('text',{x:-505,y:405,'font-size':11,fill:'#35462d','text-anchor':'middle','font-weight':'bold'},scenery);label.textContent='Зона отдыха';
+function drawMap(){
+ const terrain=document.querySelector('#terrain'),rl=document.querySelector('#roadsLayer'),pl=document.querySelector('#parcels');
+ const path=(p,d,a={})=>svgEl('path',{d,...a},p),rect=(p,x,y,w,h,a={})=>svgEl('rect',{x,y,width:w,height:h,...a},p);
+ rect(terrain,-470,-340,960,680,{fill:'#9bbd72'});
+ for(let x=-470;x<490;x+=40)for(let y=-340;y<340;y+=40)if((x+y)%120===0)rect(terrain,x,y,40,40,{fill:'#8eaf67',opacity:.25});
+ path(terrain,riverPath,{fill:'none',stroke:'#cbb77c','stroke-width':58,'stroke-linecap':'round','stroke-linejoin':'round'});
+ path(terrain,riverPath,{fill:'none',stroke:'#54899b','stroke-width':44,'stroke-linecap':'round','stroke-linejoin':'round'});
+ path(terrain,lakePath,{fill:'#54899b',stroke:'#cbb77c','stroke-width':6});
+ for(const r of roads){
+  rect(rl,r.x,r.y,r.w,r.h,{fill:'#aaa99c',stroke:'#88887e','stroke-width':1});
+  const q=r.main?5:4;
+  rect(rl,r.x+(r.w>r.h?0:q),r.y+(r.w>r.h?q:0),r.w-(r.w>r.h?0:2*q),r.h-(r.w>r.h?2*q:0),{fill:r.main?'#565d60':'#686c6c'});
+ }
+ for(const y of ys)for(let i=0;i<xs.length-1;i++)path(rl,'M'+(xs[i]+(xs[i]===20?28:17))+' '+y+'H'+(xs[i+1]-(xs[i+1]===20?28:17)),{stroke:'#e2dfc9','stroke-width':1.4,'stroke-dasharray':Math.abs(y)===100?'none':'8 8'});
+ for(const x of xs)for(let i=0;i<ys.length-1;i++)path(rl,'M'+x+' '+(ys[i]+(x===20?28:17))+'V'+(ys[i+1]-(x===20?28:17)),{stroke:'#e2dfc9','stroke-width':1.4,'stroke-dasharray':x===20?'none':'8 8'});
+ for(const c of circles){
+  svgEl('circle',{cx:c.x,cy:c.y,r:c.r,fill:'#aaa99c',stroke:'#77776e','stroke-width':1},rl);
+  svgEl('circle',{cx:c.x,cy:c.y,r:c.r-5,fill:'#565d60'},rl);
+  svgEl('circle',{cx:c.x,cy:c.y,r:c.r-12,fill:'#8eae65',stroke:'#d7d1b4','stroke-width':1},rl);
+  svgEl('circle',{cx:c.x,cy:c.y,r:c.r-18,fill:'#6c914f'},rl);
+ }
+ for(const y of [-300,300]){
+  rect(rl,490,y-14,55,28,{fill:'#85847a',stroke:'#565650','stroke-width':2});
+  path(rl,'M490 '+y+'H545',{stroke:'#e5dfc7','stroke-width':1.5,'stroke-dasharray':'8 6'});
+  path(rl,'M490 '+(y-14)+'H545 M490 '+(y+14)+'H545',{stroke:'#ddd8c5','stroke-width':2});
+ }
+ for(const x of xs)for(const y of [-100,100])for(let k=-2;k<=2;k++){
+  path(rl,'M'+(x-4)+' '+(y+k*5)+'h8',{stroke:'#f1eee0','stroke-width':2});
+  path(rl,'M'+(x+k*5)+' '+(y-4)+'v8',{stroke:'#f1eee0','stroke-width':2});
+ }
+ for(const z of zones){
+  const g=svgEl('g',{},pl);
+  rect(g,z.x,z.y,z.w,z.h,{fill:zoneColors[z.type],'fill-opacity':.14,stroke:zoneColors[z.type],'stroke-width':2,'stroke-dasharray':'7 4'});
+  const t=svgEl('text',{x:z.x+z.w/2,y:z.y+z.h/2,'text-anchor':'middle','font-size':9,fill:'#33402c','font-weight':'bold','paint-order':'stroke',stroke:'#e1d7a4','stroke-width':2},g);t.textContent=z.name;
+ }
+ for(const x of [-380,-180,60,300])for(const y of [-280,-80,120]){
+  if(zones.some(z=>x>=z.x&&x<z.x+z.w&&y>=z.y&&y<z.y+z.h))continue;
+  path(terrain,'M'+(x+20)+' '+(y+20)+'h120v100h-120Z',{fill:'none',stroke:'#aeb99a','stroke-width':4});
+ }
+ let seed=1987;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+ for(let i=0;i<650;i++){const x=-590+rand()*1180,y=-430+rand()*860;if((x<-500||y<-365||x>500)&&distanceToRiver(x,y)>36&&Math.hypot((x-lake.x)/lake.rx,(y-lake.y)/lake.ry)>1.2)tree(x,y,i%3===0?'pine':i%3===1?'birch':'leaf')}
 }
 drawMap();
-const mapSvg=document.querySelector("svg");let camera={x:400,y:390,w:1400,h:900};function view(){mapSvg.setAttribute("viewBox",`${camera.x-camera.w/2} ${camera.y-camera.h/2} ${camera.w} ${camera.h}`)}function zoom(f){camera.w=Math.max(350,Math.min(1800,camera.w*f));camera.h=camera.w*900/1400;view()}document.querySelector("#zoomIn").onclick=()=>zoom(.75);document.querySelector("#zoomOut").onclick=()=>zoom(1.33);document.querySelector("#zoomHome").onclick=()=>{camera={x:400,y:390,w:1400,h:900};view()};let drag=null;hit.addEventListener("pointerdown",e=>{if(mode||e.button!==0)return;drag={x:e.clientX,y:e.clientY,cx:camera.x,cy:camera.y};hit.setPointerCapture(e.pointerId)});hit.addEventListener("pointermove",e=>{if(!drag)return;const scale=camera.w/mapSvg.getBoundingClientRect().width;camera.x=Math.max(-300,Math.min(1100,drag.cx-(e.clientX-drag.x)*scale));camera.y=Math.max(-100,Math.min(900,drag.cy-(e.clientY-drag.y)*scale));view()});hit.addEventListener("pointerup",()=>drag=null);hit.addEventListener("pointercancel",()=>drag=null);hit.style.touchAction="none";
+
+const mapSvg=document.querySelector('svg');
+mapSvg.setAttribute('preserveAspectRatio','none');
+mapSvg.style.position='fixed';mapSvg.style.inset='0';mapSvg.style.width='100%';mapSvg.style.height='100dvh';mapSvg.style.touchAction='none';
+document.body.style.background='#86b866';
+mapSvg.querySelector('path[fill="url(#sky)"]')?.remove();mapSvg.querySelector('path[fill="#78a85b"]')?.remove();
+const matrix={a:.78,b:-.28,c:.45,d:.32,e:400,f:400},det=matrix.a*matrix.d-matrix.b*matrix.c;
+const inv={a:matrix.d/det,b:-matrix.b/det,c:-matrix.c/det,d:matrix.a/det};
+let center={x:400,y:400},zoomLevel=1,drag=null,camera={x:400,y:400,w:1,h:1};
+function view(){
+ const r=mapSvg.getBoundingClientRect(),aspect=r.width/Math.max(1,r.height);
+ const w=Math.min(1200/(Math.abs(inv.a)+Math.abs(inv.c)/aspect),880/(Math.abs(inv.b)+Math.abs(inv.d)/aspect))*zoomLevel,h=w/aspect;
+ const hx=(Math.abs(inv.a)*w+Math.abs(inv.c)*h)/2,hy=(Math.abs(inv.b)*w+Math.abs(inv.d)*h)/2;
+ const dx=center.x-matrix.e,dy=center.y-matrix.f;
+ let x=inv.a*dx+inv.c*dy,y=inv.b*dx+inv.d*dy;
+ x=Math.max(-600+hx,Math.min(600-hx,x));y=Math.max(-440+hy,Math.min(440-hy,y));
+ center={x:matrix.e+matrix.a*x+matrix.c*y,y:matrix.f+matrix.b*x+matrix.d*y};camera={...center,w,h};
+ mapSvg.setAttribute('viewBox',(center.x-w/2)+' '+(center.y-h/2)+' '+w+' '+h);
+}
+function zoom(f){zoomLevel=Math.max(.2,Math.min(1,zoomLevel*f));view()}
+document.querySelector('#zoomIn').onclick=()=>zoom(.75);document.querySelector('#zoomOut').onclick=()=>zoom(1.33);document.querySelector('#zoomHome').onclick=()=>{zoomLevel=1;center={x:400,y:400};view()};
+hit.addEventListener('pointerdown',e=>{if(mode||e.button!==0)return;drag={x:e.clientX,y:e.clientY,cx:center.x,cy:center.y};hit.setPointerCapture(e.pointerId)});
+hit.addEventListener('pointermove',e=>{if(!drag)return;const r=mapSvg.getBoundingClientRect();center={x:drag.cx-(e.clientX-drag.x)*camera.w/r.width,y:drag.cy-(e.clientY-drag.y)*camera.h/r.height};view()});
+hit.addEventListener('pointerup',()=>drag=null);hit.addEventListener('pointercancel',()=>drag=null);hit.style.touchAction='none';
+mapSvg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87)},{passive:false});new ResizeObserver(view).observe(mapSvg);view();
 document.querySelector('#zonesToggle').onclick=()=>{const p=document.querySelector('#parcels'),on=p.style.display==='none';p.style.display=on?'':'none';document.querySelector('#zonesToggle').setAttribute('aria-pressed',String(on));document.querySelector('#zonesToggle').textContent=on?'Участки: вкл.':'Участки: выкл.'};
-try{const saved=JSON.parse(localStorage.getItem('klipovsk-houses')||'[]');if(Array.isArray(saved))objects=saved.filter(o=>o&&sizes[o.type]&&Number.isFinite(o.x)&&Number.isFinite(o.y))}catch{}
+try{const saved=JSON.parse(localStorage.getItem('klipovsk-houses-v2')||'[]');if(Array.isArray(saved))objects=saved.filter(o=>o&&sizes[o.type]&&Number.isFinite(o.x)&&Number.isFinite(o.y))}catch{}
 function setGrid(v){gridOn=v;grid.style.display=v?'':'none';toggle.setAttribute('aria-pressed',String(v));toggle.textContent=v?'Сетка: вкл.':'Сетка: выкл.'}
 function clearMode(){mode=null;ghost.replaceChildren();status.textContent='Выберите дом, затем нажмите на карту.'}
 function closeMenus(){menu.hidden=true;placeholder.hidden=true;build.setAttribute('aria-pressed','false');clearMode()}
@@ -65,14 +121,22 @@ function pos(e){const p=hit.ownerSVGElement.createSVGPoint();p.x=e.clientX;p.y=e
 function snap(e){const p=pos(e);return {x:Math.floor((p.x-origin.x)/step)*step+origin.x+step/2,y:Math.floor((p.y-origin.y)/step)*step+origin.y+step/2}}
 function rect(o){const [w,h]=footprints[o.type];return {x:o.x-w/2,y:o.y-h/2,w,h}}
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
-function valid(o){const a=rect(o),margin=4*step;if(a.x<bounds.x||a.y<bounds.y||a.x+a.w>bounds.x+bounds.w||a.y+a.h>bounds.y+bounds.h)return 'Дом выходит за границы карты';if(roads.some(r=>overlap(a,r)))return 'Здесь проходит дорога';if(zones.some(z=>overlap(a,z)))return 'Участок предназначен для другого здания';const corners=[[a.x,a.y],[a.x+a.w,a.y],[a.x,a.y+a.h],[a.x+a.w,a.y+a.h]];if(corners.some(([x,y])=>distanceToRiver(x,y)<45||Math.hypot((x-lake.x)/lake.rx,(y-lake.y)/lake.ry)<1.2))return 'Здесь водоём или прибрежная зона';if(a.x< -535||a.y< -365||a.x+a.w>560)return 'Здесь лесная зона';if(objects.some(p=>{const b=rect(p);return overlap({x:a.x-margin,y:a.y-margin,w:a.w+2*margin,h:a.h+2*margin},b)}))return 'Между зданиями должно быть не менее четырёх клеток';return ''}
+function valid(o){
+ const a=rect(o),margin=4*step;
+ if(a.x<-500||a.y<-360||a.x+a.w>500||a.y+a.h>340)return 'Дом выходит за границы городской застройки';
+ if(roads.some(r=>overlap(a,r))||circles.some(c=>{const x=Math.max(a.x,Math.min(c.x,a.x+a.w)),y=Math.max(a.y,Math.min(c.y,a.y+a.h));return Math.hypot(x-c.x,y-c.y)<c.r}))return 'Здесь проходит дорога';
+ if(zones.some(z=>overlap(a,z)))return 'Участок предназначен для другого здания';
+ const corners=[[a.x,a.y],[a.x+a.w,a.y],[a.x,a.y+a.h],[a.x+a.w,a.y+a.h]];
+ if(corners.some(([x,y])=>distanceToRiver(x,y)<35||Math.hypot((x-lake.x)/lake.rx,(y-lake.y)/lake.ry)<1.2))return 'Здесь водоём или прибрежная зона';
+ if(objects.some(p=>overlap({x:a.x-margin,y:a.y-margin,w:a.w+2*margin,h:a.h+2*margin},rect(p))))return 'Между зданиями должно быть не менее четырёх клеток';return '';
+}
 function make(o){const im=document.createElementNS(ns,'image'),[w,h]=sizes[o.type];im.setAttribute('href','data:image/png;base64,'+assets[o.type]);im.setAttribute('x',-w/2);im.setAttribute('y',-h);im.setAttribute('width',w);im.setAttribute('height',h);im.setAttribute('preserveAspectRatio','xMidYMax meet');im.setAttribute('transform',`translate(${o.x} ${o.y})`);im.classList.add('placed');return im}
 function validExisting(o){const old=objects;objects=objects.filter(p=>p!==o);const error=valid(o);objects=old;return error}
 function render(){houses.replaceChildren();objects.slice().sort((a,b)=>a.y-b.y||a.x-b.x).forEach(o=>{const el=make(o);const error=validExisting(o);if(error){el.style.opacity='.45';const title=svgEl('title',{},el);title.textContent=error}houses.append(el)})}
 function preview(e){if(!mode)return;const o={type:mode,...snap(e)},error=valid(o);ghost.replaceChildren(make(o));ghost.style.opacity=error?'.35':'.7';status.textContent=error||'Нажмите для размещения дома'}
 hit.addEventListener('pointermove',preview);
 hit.addEventListener('pointerleave',()=>ghost.replaceChildren());
-hit.addEventListener('click',e=>{if(!mode)return;const o={type:mode,...snap(e)},error=valid(o);if(error){status.textContent=error;return}objects.push(o);try{localStorage.setItem('klipovsk-houses',JSON.stringify(objects))}catch{}render();ghost.replaceChildren();status.textContent='Дом добавлен. Можно поставить следующий.'});
+hit.addEventListener('click',e=>{if(!mode)return;const o={type:mode,...snap(e)},error=valid(o);if(error){status.textContent=error;return}objects.push(o);try{localStorage.setItem('klipovsk-houses-v2',JSON.stringify(objects))}catch{}render();ghost.replaceChildren();status.textContent='Дом добавлен. Можно поставить следующий.'});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus()});
 render();</script><script>
 
