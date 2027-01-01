@@ -1,69 +1,26 @@
 <!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Клиповск - рабочий прототип карты</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#211b31"><title>Клиповск - город, который строится</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#202820;color:#eee9d8;font:14px system-ui,Arial,sans-serif}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.panel{position:fixed;z-index:2;background:#263329ed;border:1px solid #718064;border-radius:7px;box-shadow:0 3px 14px #0006}.brand{top:12px;left:12px;padding:10px 14px;min-width:220px}.brand strong{font-size:17px;letter-spacing:2px}.brand small{display:block;color:#c1c9ad;margin-top:3px}.tools{right:12px;top:12px;padding:8px;display:flex;gap:6px;flex-wrap:wrap;max-width:min(520px,calc(100vw - 24px));justify-content:flex-end}button{background:#394936;color:#f5f0df;border:1px solid #899477;border-radius:5px;padding:8px 11px;font:inherit;cursor:pointer}button.active{background:#778650;color:#fff;border-color:#c3ce9c}button:active{transform:translateY(1px)}.status{left:12px;bottom:12px;padding:8px 11px;color:#d9ddc9;font-size:12px;max-width:calc(100vw - 24px)}.legend{right:12px;bottom:12px;padding:9px 12px;font-size:12px;line-height:1.55}.swatch{display:inline-block;width:25px;height:7px;margin-right:7px;vertical-align:middle;border-radius:4px}.road1{background:#55584f}.road2{background:#77776a}.boundary{height:0;border-top:2px dashed #e2d5a5}.district{height:0;border-top:2px dashed #d5b66d}.hide{display:none}@media(max-width:650px){.brand{min-width:0}.tools{top:74px;left:12px;right:12px;justify-content:flex-start}.legend{display:none}.status{bottom:10px}}
-</style>
-</head>
-<body>
-<canvas id="map" aria-label="Карта Клиповска без зданий"></canvas>
-<div class="panel brand"><strong>КЛИПОВСК</strong><small>Рабочий прототип генерального плана · без зданий</small></div>
-<div class="panel tools">
-<button id="grid" class="active">Сетка 5 м</button><button id="districts" class="active">Микрорайоны</button><button id="zoomOut">−</button><button id="home">Центр</button><button id="zoomIn">+</button>
-</div>
-<div class="panel status" id="status">Сетка: 1 клетка = 5 × 5 м · Перетаскивание - перемещение · Колесо - масштаб · Нажмите на карту для координат</div>
-<div class="panel legend"><div><i class="swatch road1"></i>Магистральная улица</div><div><i class="swatch road2"></i>Улица районного значения</div><div><i class="swatch boundary"></i>Граница города</div><div><i class="swatch district"></i>Граница микрорайона</div></div>
-<script>
-(()=>{
-const canvas=document.getElementById('map'),ctx=canvas.getContext('2d');
-// Единая мировая система координат: 4 px = 1 м; клетка 20 px = 5 м.
-const WORLD={w:3200,h:2400,cell:20,metersPerCell:5};
-let view={x:1600,y:1200,zoom:.72},showGrid=true,showDistricts=true,sw=0,sh=0,dpr=1,drag=null;
-const roads=[
- {id:'A1',name:'Главная поперечная магистраль',width:60,kind:'main',points:[[100,1200],[3060,1200]]},
- {id:'A2',name:'Главная продольная магистраль',width:60,kind:'main',points:[[1600,100],[1600,2300]]},
- {id:'R1',name:'Северная районная улица',width:40,kind:'district',points:[[200,420],[2800,420]]},
- {id:'R2',name:'Верхняя центральная улица',width:40,kind:'district',points:[[200,800],[2800,800]]},
- {id:'R3',name:'Нижняя центральная улица',width:40,kind:'district',points:[[200,1580],[2800,1580]]},
- {id:'R4',name:'Южная районная улица',width:40,kind:'district',points:[[200,1980],[2800,1980]]},
- ...[460,820,1200,2000,2380,2780].map((x,i)=>({id:'V'+(i+1),name:'Продольная улица '+(i+1),width:40,kind:'district',points:[[x,200],[x,2200]]})),
- {id:'E1',name:'Восточная прибрежная улица',width:44,kind:'district',points:[[2800,800],[2800,1200],[3060,1200]]}
-];
-const districts=[
- {id:'МКР-1',name:'Северо-западный микрорайон',poly:[[200,420],[1600,420],[1600,1200],[200,1200]]},
- {id:'МКР-2',name:'Северо-восточный микрорайон',poly:[[1600,420],[2800,420],[2800,1200],[1600,1200]]},
- {id:'МКР-3',name:'Юго-западный микрорайон',poly:[[200,1200],[1600,1200],[1600,1980],[200,1980]]},
- {id:'МКР-4',name:'Юго-восточный микрорайон',poly:[[1600,1200],[2800,1200],[2800,1980],[1600,1980]]}
-];
-const cityBoundary=[[200,420],[460,200],[2780,200],[2800,420],[2800,1980],[2380,2200],[820,2200],[460,1980],[200,1580]];
-function resize(){dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));sw=innerWidth;sh=innerHeight;canvas.width=Math.round(sw*dpr);canvas.height=Math.round(sh*dpr);draw()}
-function path(points,close=false){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));if(close)ctx.closePath()}
-function line(points,color,width,dash=[]){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash(dash);path(points);ctx.stroke();ctx.restore()}
-function polygon(points,fill,stroke=null,width=1){ctx.save();path(points,true);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}ctx.restore()}
-function drawGround(){ctx.fillStyle='#75805a';ctx.fillRect(0,0,WORLD.w,WORLD.h);
- ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(3060,-80);ctx.bezierCurveTo(2950,650,3190,1150,3020,2480);ctx.strokeStyle='#465f58';ctx.lineWidth=174;ctx.stroke();ctx.strokeStyle='#64847a';ctx.lineWidth=146;ctx.stroke();ctx.strokeStyle='#77968a';ctx.lineWidth=3;ctx.stroke();ctx.restore();
-}
-function drawGrid(){if(!showGrid)return;ctx.save();ctx.lineWidth=1;for(let x=0;x<=WORLD.w;x+=WORLD.cell){ctx.strokeStyle=x%100===0?'#dce0c0a0':'#dce0c055';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,WORLD.h);ctx.stroke()}for(let y=0;y<=WORLD.h;y+=WORLD.cell){ctx.strokeStyle=y%100===0?'#dce0c0a0':'#dce0c055';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(WORLD.w,y);ctx.stroke()}ctx.restore()}
-function drawRoads(){for(const r of roads){line(r.points,'#454a43',r.width+14);line(r.points,'#aaa68e',r.width+8);line(r.points,r.kind==='main'?'#565b54':'#686b61',r.width);line(r.points,'#77796c',r.width-5);if(r.kind==='main')line(r.points,'#c4bfa7',2,[18,20]);}}
-function drawDistricts(){if(!showDistricts)return;for(const d of districts){ctx.save();path(d.poly,true);ctx.strokeStyle='#f0d48b';ctx.lineWidth=3;ctx.setLineDash([18,12]);ctx.stroke();ctx.setLineDash([]);let xs=d.poly.map(p=>p[0]),ys=d.poly.map(p=>p[1]);let x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#263329d9';ctx.strokeStyle='#e7e1c8';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x-76,y-23,152,46,16);ctx.fill();ctx.stroke();ctx.fillStyle='#f2ecd8';ctx.fillText(d.id,x,y);ctx.restore()}}
-function drawBoundary(){line([...cityBoundary,cityBoundary[0]],'#e4d7a4',5,[18,12])}
-function drawScale(){ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);const px=sw-220,py=sh-30,bar=100*4*view.zoom;ctx.fillStyle='#eee9d8';ctx.font='12px system-ui';ctx.fillText('0',px,py-8);ctx.fillText('100 м',px+bar-32,py-8);ctx.fillRect(px,py,bar,3);ctx.fillRect(px,py-4,2,11);ctx.fillRect(px+bar-2,py-4,2,11);ctx.restore()}
-function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,sw,sh);ctx.fillStyle='#202820';ctx.fillRect(0,0,sw,sh);ctx.save();ctx.translate(sw/2,sh/2);ctx.scale(view.zoom,view.zoom);ctx.translate(-view.x,-view.y);drawGround();drawGrid();drawRoads();drawBoundary();drawDistricts();ctx.restore();drawScale()}
-function screenToWorld(sx,sy){return {x:(sx-sw/2)/view.zoom+view.x,y:(sy-sh/2)/view.zoom+view.y}}
-function clamp(){view.x=Math.max(0,Math.min(WORLD.w,view.x));view.y=Math.max(0,Math.min(WORLD.h,view.y))}
-function zoomAt(factor,sx=sw/2,sy=sh/2){const before=screenToWorld(sx,sy);view.zoom=Math.max(.18,Math.min(4,view.zoom*factor));const after=screenToWorld(sx,sy);view.x+=before.x-after.x;view.y+=before.y-after.y;clamp();draw()}
-canvas.addEventListener('pointerdown',e=>{drag={sx:e.clientX,sy:e.clientY,x:view.x,y:view.y,moved:false};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;view.x=drag.x-dx/view.zoom;view.y=drag.y-dy/view.zoom;clamp();draw()});
-canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const p=screenToWorld(e.clientX,e.clientY);const gx=Math.floor(p.x/WORLD.cell),gy=Math.floor(p.y/WORLD.cell);const mx=(p.x/4).toFixed(1),my=(p.y/4).toFixed(1);document.getElementById('status').textContent=`Координаты: X ${mx} м · Y ${my} м · Ячейка: ${gx}, ${gy} · Размер ячейки: 5 × 5 м`}drag=null});
-canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
-document.getElementById('grid').onclick=e=>{showGrid=!showGrid;e.currentTarget.classList.toggle('active',showGrid);draw()};document.getElementById('districts').onclick=e=>{showDistricts=!showDistricts;e.currentTarget.classList.toggle('active',showDistricts);draw()};document.getElementById('zoomIn').onclick=()=>zoomAt(1.25);document.getElementById('zoomOut').onclick=()=>zoomAt(1/1.25);document.getElementById('home').onclick=()=>{view={x:1600,y:1200,zoom:.72};draw()};
-window.addEventListener('resize',resize);
-window.klipovskMap={world:{...WORLD},roads,districts,cityBoundary,getView:()=>({...view})};
-resize();
-})();
-</script>
-</body>
-</html>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,Arial,sans-serif;color:#f6f3f8}body{min-height:100vh;background:#17241f;overflow-x:hidden}
+.scene{position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,#c8cbd0 0%,#aeb9b5 29%,#344b40 53%,#12251e 100%)}
+.scene:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(244,242,244,.28),transparent 40%),radial-gradient(ellipse at 50% 58%,rgba(139,160,143,.2),transparent 48%),linear-gradient(90deg,rgba(13,25,21,.35),transparent 30%,transparent 70%,rgba(13,25,21,.38))}
+.forest{position:absolute;left:-4%;right:-4%;bottom:-3%;height:55%;background:linear-gradient(180deg,transparent,#0b1c16 86%),repeating-linear-gradient(78deg,transparent 0 34px,rgba(7,25,18,.68) 35px 42px,transparent 44px 68px),repeating-linear-gradient(102deg,transparent 0 48px,rgba(16,45,29,.85) 49px 57px,transparent 59px 90px);filter:blur(2px);clip-path:polygon(0 26%,5% 17%,10% 27%,15% 11%,20% 22%,25% 7%,31% 21%,36% 10%,42% 23%,48% 2%,53% 19%,59% 7%,65% 24%,71% 8%,77% 20%,83% 5%,89% 19%,95% 7%,100% 20%,100% 100%,0 100%)}
+.scene:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,12,10,.23),transparent 35%,transparent 65%,rgba(5,12,10,.22)),linear-gradient(0deg,rgba(4,12,9,.5),transparent 42%)}
+.shell{width:min(1320px,calc(100% - 56px));min-height:min(760px,calc(100vh - 80px));margin:40px auto;background:rgba(235,238,238,.82);color:#29262c;box-shadow:0 20px 70px #10191380;backdrop-filter:blur(12px);position:relative;display:flex;flex-direction:column}
+header{height:76px;padding:0 7.5%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #6c6d7020}
+.mark{display:flex;align-items:center;gap:12px;color:#43315f;font-weight:800;letter-spacing:2px}.mark svg{width:38px;height:38px}.mark span{font-size:13px}
+.menu{border:1px solid #6f6b7655;border-radius:28px;padding:8px 10px 8px 20px;display:flex;align-items:center;gap:18px;color:#3b3740;font-size:11px;font-weight:800;letter-spacing:1px}.menu i{width:32px;height:32px;border-radius:50%;background:#27242d;color:white;display:grid;place-items:center;font-style:normal;font-size:18px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(70px,12vh,130px) 7% 42px}
+.kicker{font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#655879;font-weight:700;margin-bottom:18px}
+h1{font-size:clamp(48px,8vw,88px);line-height:.95;letter-spacing:-4px;margin:0;color:#29232e;font-weight:850}h1 span{color:#7650a4;font-weight:300}
+.subtitle{margin:18px 0 0;color:#5c5861;font-size:15px;letter-spacing:.3px}
+.cta{margin-top:42px;border:0;border-radius:40px;background:#7650a4;color:white;padding:19px 42px;min-width:220px;font-size:12px;letter-spacing:2px;font-weight:800;text-decoration:none;box-shadow:0 8px 22px #7650a455;transition:.2s}.cta:hover{background:#5e3d88;transform:translateY(-2px)}
+.news{width:100%;margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:30px;text-align:left;padding-top:68px}
+.news article{border-top:2px solid #7650a4;padding:18px 4px 0}.news small{color:#7650a4;font-size:10px;font-weight:800;letter-spacing:2px}.news h2{font-size:17px;margin:9px 0 7px}.news p{font-size:12px;line-height:1.55;color:#5e5a62;margin:0;max-width:290px}
+footer{padding:18px 7.5%;display:flex;justify-content:space-between;color:#6b6870;font-size:10px;letter-spacing:1px}
+@media(max-width:700px){.shell{width:calc(100% - 24px);min-height:calc(100vh - 24px);margin:12px auto}header{padding:0 20px}.menu{padding-left:12px;gap:8px}.menu span{display:none}main{padding:90px 22px 30px}.news{grid-template-columns:1fr;gap:18px;padding-top:55px}.news article{padding-top:12px}footer{padding:16px 20px}h1{letter-spacing:-2px}}
+</style></head><body><div class="scene"><div class="forest"></div></div>
+<div class="shell"><header><div class="mark"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M5 39V19L16 10L24 17L32 7L43 17V39H5Z" stroke="#7650a4" stroke-width="2.4"/><path d="M12 39V25H21V39M28 39V23H37V39M5 42H43" stroke="#7650a4" stroke-width="2.4"/><path d="M23 7V3M20 5H26" stroke="#7650a4" stroke-width="2.4"/></svg><span>ГОРОДСКОЙ ПРОЕКТ</span></div><div class="menu"><span>КЛИПОВСК</span><i>☰</i></div></header>
+<main><div class="kicker">Новый город · общая история</div><h1>КЛИПОВСК<span>.</span></h1><p class="subtitle">Город, который мы создаём вместе</p><a class="cta" href="map.html">КЛИПОВСК</a>
+<section class="news" aria-label="Новости проекта"><article><small>ПРОЕКТ ГОРОДА</small><h2>Генеральный план</h2><p>Формируется городская структура, улицы, районы и общественные пространства.</p></article><article><small>ГОРОДСКАЯ СРЕДА</small><h2>Будущие кварталы</h2><p>Продумываем жилые территории, зелёные зоны и места для повседневной жизни.</p></article><article><small>РАЗВИТИЕ</small><h2>Клиповск меняется</h2><p>Следите за этапами создания карты и новыми решениями городского проекта.</p></article></section></main>
+<footer><span>КЛИПОВСК</span><span>ГОРОДСКОЙ ПРОЕКТ</span></footer></div></body></html>
