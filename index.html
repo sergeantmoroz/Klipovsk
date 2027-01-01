@@ -1,61 +1,69 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Клиповск</title><style>*{box-sizing:border-box}body{margin:0;background:#222b23;color:#e5e3d1;font:14px system-ui}canvas{display:block;width:100vw;height:100dvh;touch-action:none;image-rendering:pixelated}.ui{position:absolute;top:14px;left:14px;padding:12px 16px;background:#283329ee;border:1px solid #87916c;border-radius:4px;pointer-events:none}.ui b{letter-spacing:2px}.ui small{display:block;margin-top:6px;color:#c1c6a9}.controls{position:absolute;bottom:15px;right:15px;display:flex;gap:6px}button{background:#303c2d;color:#eee9d6;border:1px solid #89916d;padding:10px 15px;border-radius:4px}</style></head><body><canvas id="map"></canvas><div class="ui"><b>КЛИПОВСК</b><small>Колесо - масштаб · перетаскивание - движение</small></div><div class="controls"><button id="minus">−</button><button id="home">Центр</button><button id="plus">+</button></div><script>
-const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');const W=3200,H=2400;let cx=1600,cy=1200,zoom=1,sw,sh;const occupied=[],objects=[],roads=[];let seed=123456;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}function hash(a,b){let v=Math.imul(a+31,374761393)+Math.imul(b+17,668265263);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967295}function box(x,y,w,h){return {x,y,w,h}}function intersects(a,b,p=0){return a.x<b.x+b.w+p&&a.x+a.w+p>b.x&&a.y<b.y+b.h+p&&a.y+a.h+p>b.y}function reserve(r,p=0){if(r.x<0||r.y<0||r.x+r.w>W||r.y+r.h>H||occupied.some(q=>intersects(r,q,p)))return false;occupied.push(r);return true}function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}function poly(points,c){ctx.fillStyle=c;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fill()}function line(points,c,w=1){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke()}function ellipse(x,y,rx,ry,c){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
-// Roads are reserved before any building or tree is placed.
-function road(points,width=48){roads.push({points,width});for(let i=1;i<points.length;i++){let [a,b]=[points[i-1],points[i]],pad=width/2+8;occupied.push({...box(Math.min(a[0],b[0])-pad,Math.min(a[1],b[1])-pad,Math.abs(a[0]-b[0])+2*pad,Math.abs(a[1]-b[1])+2*pad),road:true})}}
-road([[100,1200],[3050,1200]],62);road([[1600,100],[1600,2300]],62);for(let y of [420,800,1580,1980])road([[200,y],[2800,y]],44);for(let x of [450,820,1200,2000,2380,2780])road([[x,200],[x,2200]],44);road([[2800,800],[2800,1200],[3050,1200]],48);
-// Central junction is kept as a real road intersection, not a painted square.
-function addHouse(x,y,type='block',facing='south'){let sizes={block:[260,75],tower:[112,82],old:[165,66],shop:[120,70],cottage:[72,56]};let [w,d]=sizes[type];let r=box(x,y,w,d);if(!reserve(r,13))return false;objects.push({kind:'house',x,y,w,d,type,facing,depth:y+d});return true}
-// Distinct Soviet residential blocks, with open yards between them.
-for(let y of [470,850,1640,2040])for(let x of [510,1260,2070])addHouse(x,y,'block');for(let y of [550,1720])for(let x of [920,1750,2450])addHouse(x,y,'tower');for(let x of [1250,1790])addHouse(x,930,'old');for(let x of [1250,1790])addHouse(x,1450,'shop');
-for(let y of [500,640,1700,1840,2050])for(let x of [100,220,2940])if(rnd()>.25)addHouse(x,y,'cottage');
-function addTree(x,y,s=1){let r=box(x-10*s,y-9*s,20*s,18*s);if(!reserve(r,7))return false;objects.push({kind:'tree',x,y,s,depth:y+5}) ;return true}
-// Trees are deliberately placed along streets and within free yards.
-for(let y of [390,760,1260,1530,1920,2250])for(let x=260;x<2880;x+=65)if(rnd()>.14)addTree(x,y,.8+rnd()*.4);for(let x of [400,880,1140,1660,1940,2320,2720,2860])for(let y=260;y<2250;y+=68)if(rnd()>.15)addTree(x,y,.8+rnd()*.4);
-for(let i=0;i<3200;i++){let x=rnd()*W,y=rnd()*H;if(x<100||y<170||x>2900||y>2300){if(x>2870&&y>650&&y<2200)continue;addTree(x,y,.65+rnd()*.65)}}
-// Yard furniture and parked cars use the same occupancy system.
-for(let y of [510,890,1680,2080])for(let x of [570,1320,2130]){let r=box(x,y,48,18);if(reserve(r,5))objects.push({kind:'car',x,y,depth:y+18});}
-objects.sort((a,b)=>a.depth-b.depth);
-function ground(){rect(0,0,W,H,'#777e50');for(let y=0;y<H;y+=4)for(let x=0;x<W;x+=4){let n=hash(x,y);if(n>.70)rect(x,y,2,2,n>.92?'#9a9b61':'#858957');else if(n<.15)rect(x,y,2,2,'#69764a')}
-// River lies beyond the eastern city boundary.
-ctx.strokeStyle='#405f5d';ctx.lineWidth=160;ctx.beginPath();ctx.moveTo(3060,0);ctx.bezierCurveTo(2950,650,3190,1150,3020,2400);ctx.stroke();ctx.strokeStyle='#597e77';ctx.lineWidth=130;ctx.stroke();for(let i=0;i<900;i++){let y=rnd()*H,x=3050+Math.sin(y/350)*45;rect(x+rnd()*90-45,y,3+rnd()*8,1,'#78958a')}
-for(let {points,width} of roads){
- // Continuous rounded curb, sidewalk apron and asphalt make clean connected junctions.
- line(points,'#4e554b',width+22);line(points,'#b0a98d',width+14);line(points,'#77796c',width+8);line(points,'#50544e',width);line(points,'#62665d',width-5);
- if(width>=60){ctx.setLineDash([22,24]);line(points,'#b7b29a',2);ctx.setLineDash([])}
- }
- drawJunctions();
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Клиповск - рабочий прототип карты</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#202820;color:#eee9d8;font:14px system-ui,Arial,sans-serif}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.panel{position:fixed;z-index:2;background:#263329ed;border:1px solid #718064;border-radius:7px;box-shadow:0 3px 14px #0006}.brand{top:12px;left:12px;padding:10px 14px;min-width:220px}.brand strong{font-size:17px;letter-spacing:2px}.brand small{display:block;color:#c1c9ad;margin-top:3px}.tools{right:12px;top:12px;padding:8px;display:flex;gap:6px;flex-wrap:wrap;max-width:min(520px,calc(100vw - 24px));justify-content:flex-end}button{background:#394936;color:#f5f0df;border:1px solid #899477;border-radius:5px;padding:8px 11px;font:inherit;cursor:pointer}button.active{background:#778650;color:#fff;border-color:#c3ce9c}button:active{transform:translateY(1px)}.status{left:12px;bottom:12px;padding:8px 11px;color:#d9ddc9;font-size:12px;max-width:calc(100vw - 24px)}.legend{right:12px;bottom:12px;padding:9px 12px;font-size:12px;line-height:1.55}.swatch{display:inline-block;width:25px;height:7px;margin-right:7px;vertical-align:middle;border-radius:4px}.road1{background:#55584f}.road2{background:#77776a}.boundary{height:0;border-top:2px dashed #e2d5a5}.district{height:0;border-top:2px dashed #d5b66d}.hide{display:none}@media(max-width:650px){.brand{min-width:0}.tools{top:74px;left:12px;right:12px;justify-content:flex-start}.legend{display:none}.status{bottom:10px}}
+</style>
+</head>
+<body>
+<canvas id="map" aria-label="Карта Клиповска без зданий"></canvas>
+<div class="panel brand"><strong>КЛИПОВСК</strong><small>Рабочий прототип генерального плана · без зданий</small></div>
+<div class="panel tools">
+<button id="grid" class="active">Сетка 5 м</button><button id="districts" class="active">Микрорайоны</button><button id="zoomOut">−</button><button id="home">Центр</button><button id="zoomIn">+</button>
+</div>
+<div class="panel status" id="status">Сетка: 1 клетка = 5 × 5 м · Перетаскивание - перемещение · Колесо - масштаб · Нажмите на карту для координат</div>
+<div class="panel legend"><div><i class="swatch road1"></i>Магистральная улица</div><div><i class="swatch road2"></i>Улица районного значения</div><div><i class="swatch boundary"></i>Граница города</div><div><i class="swatch district"></i>Граница микрорайона</div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('map'),ctx=canvas.getContext('2d');
+// Единая мировая система координат: 4 px = 1 м; клетка 20 px = 5 м.
+const WORLD={w:3200,h:2400,cell:20,metersPerCell:5};
+let view={x:1600,y:1200,zoom:.72},showGrid=true,showDistricts=true,sw=0,sh=0,dpr=1,drag=null;
+const roads=[
+ {id:'A1',name:'Главная поперечная магистраль',width:60,kind:'main',points:[[100,1200],[3060,1200]]},
+ {id:'A2',name:'Главная продольная магистраль',width:60,kind:'main',points:[[1600,100],[1600,2300]]},
+ {id:'R1',name:'Северная районная улица',width:40,kind:'district',points:[[200,420],[2800,420]]},
+ {id:'R2',name:'Верхняя центральная улица',width:40,kind:'district',points:[[200,800],[2800,800]]},
+ {id:'R3',name:'Нижняя центральная улица',width:40,kind:'district',points:[[200,1580],[2800,1580]]},
+ {id:'R4',name:'Южная районная улица',width:40,kind:'district',points:[[200,1980],[2800,1980]]},
+ ...[460,820,1200,2000,2380,2780].map((x,i)=>({id:'V'+(i+1),name:'Продольная улица '+(i+1),width:40,kind:'district',points:[[x,200],[x,2200]]})),
+ {id:'E1',name:'Восточная прибрежная улица',width:44,kind:'district',points:[[2800,800],[2800,1200],[3060,1200]]}
+];
+const districts=[
+ {id:'МКР-1',name:'Северо-западный микрорайон',poly:[[200,420],[1600,420],[1600,1200],[200,1200]]},
+ {id:'МКР-2',name:'Северо-восточный микрорайон',poly:[[1600,420],[2800,420],[2800,1200],[1600,1200]]},
+ {id:'МКР-3',name:'Юго-западный микрорайон',poly:[[200,1200],[1600,1200],[1600,1980],[200,1980]]},
+ {id:'МКР-4',name:'Юго-восточный микрорайон',poly:[[1600,1200],[2800,1200],[2800,1980],[1600,1980]]}
+];
+const cityBoundary=[[200,420],[460,200],[2780,200],[2800,420],[2800,1980],[2380,2200],[820,2200],[460,1980],[200,1580]];
+function resize(){dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));sw=innerWidth;sh=innerHeight;canvas.width=Math.round(sw*dpr);canvas.height=Math.round(sh*dpr);draw()}
+function path(points,close=false){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));if(close)ctx.closePath()}
+function line(points,color,width,dash=[]){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash(dash);path(points);ctx.stroke();ctx.restore()}
+function polygon(points,fill,stroke=null,width=1){ctx.save();path(points,true);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}ctx.restore()}
+function drawGround(){ctx.fillStyle='#75805a';ctx.fillRect(0,0,WORLD.w,WORLD.h);
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(3060,-80);ctx.bezierCurveTo(2950,650,3190,1150,3020,2480);ctx.strokeStyle='#465f58';ctx.lineWidth=174;ctx.stroke();ctx.strokeStyle='#64847a';ctx.lineWidth=146;ctx.stroke();ctx.strokeStyle='#77968a';ctx.lineWidth=3;ctx.stroke();ctx.restore();
 }
-function drawJunctions(){
- const hs=roads.filter(r=>r.points.length===2&&r.points[0][1]===r.points[1][1]);
- const vs=roads.filter(r=>r.points.length===2&&r.points[0][0]===r.points[1][0]);
- for(const h of hs)for(const v of vs){
-  const x=v.points[0][0],y=h.points[0][1],hx=Math.min(...h.points.map(p=>p[0])),hX=Math.max(...h.points.map(p=>p[0])),vy=Math.min(...v.points.map(p=>p[1])),vY=Math.max(...v.points.map(p=>p[1]));
-  if(x<hx||x>hX||y<vy||y>vY)continue;
-  const hw=h.width,vw=v.width;
-  // Crosswalks on each approach, aligned to the road axis.
-  for(const sign of [-1,1]){
-   const cx=x+sign*(vw/2+34), cy=y;
-   for(let k=-4;k<=4;k++)rect(cx+k*11-3,cy-hw/2+5,6,hw-10,'#d0cbb2');
-   const sx=x+sign*(vw/2+10);rect(sx-2,y-hw/2+5,4,hw-10,'#d0cbb2');
-   const cy2=y+sign*(hw/2+34),cx2=x;
-   for(let k=-4;k<=4;k++)rect(cx2-vw/2+5,cy2+k*11-3,vw-10,6,'#d0cbb2');
-   const sy=y+sign*(hw/2+10);rect(x-vw/2+5,sy-2,vw-10,4,'#d0cbb2');
-  }
-  // Tactile paving pads at the four sidewalk corners.
-  for(const ax of [-1,1])for(const ay of [-1,1]){
-   const px=x+ax*(vw/2+10),py=y+ay*(hw/2+10);rect(px-10,py-10,20,20,'#b7a77e');
-   for(let q=0;q<3;q++)for(let r=0;r<3;r++)rect(px-6+q*6,py-6+r*6,2,2,'#766e59');
-  }
- }
-}
-function house(o){let {x,y,w,d,type}=o;let h=type==='tower'?145:type==='block'?91:type==='old'?55:type==='shop'?36:35;let dx=10,dy=-8;ellipse(x+w*.5,y+4,w*.58,12,'#515743');poly([[x,y],[x+w,y],[x+w+dx,y+dy],[x+dx,y+dy]],'#a8a28a');poly([[x+w,y],[x+w+dx,y+dy],[x+w+dx,y-h+dy],[x+w,y-h]],'#68695b');rect(x,y-h,w,h,type==='cottage'?'#9c8970':'#b1aa91');
-for(let yy=y-h+9;yy<y-8;yy+=type==='tower'?19:17){rect(x+3,yy+12,w-6,1,'#9a9782');for(let xx=x+10;xx<x+w-10;xx+=23){rect(xx,yy,13,12,'#5d655e');rect(xx+1,yy+1,11,10,'#82908a');rect(xx+6,yy+1,1,10,'#c0bd9e');rect(xx+1,yy+5,11,1,'#b2b39a')}}
-for(let xx=x+52;xx<x+w-15;xx+=72){rect(xx,y-h+2,12,h-5,'#8d8a76');rect(xx+2,y-h+4,8,h-8,'#a6a18a')}
-if(type==='block'||type==='old'){for(let xx=x+26;xx<x+w-20;xx+=48){rect(xx,y-17,19,17,'#666456');rect(xx+2,y-14,15,12,'#77766a');rect(xx+8,y-12,3,10,'#b1a78b')}}
-if(type==='tower'){rect(x+w/2-9,y-27,18,27,'#77776a');rect(x+w/2-6,y-23,12,23,'#a6a38c');for(let j=0;j<4;j++)rect(x+w/2-5,y-20+j*5,10,1,'#66685e')}
-if(type==='cottage'){poly([[x-4,y-h],[x+15,y-h-25],[x+w+8,y-h-25],[x+w+13,y-h],[x+w+13,y-h+4],[x-4,y-h+4]],'#6c5148');for(let xx=x;xx<x+w;xx+=5)line([[xx,y-h-19],[xx+12,y-h+1]],'#876458',1)}else{rect(x-3,y-h-9,w+7,11,'#777b6b');rect(x+2,y-h-13,w+4,5,'#a0a18a');for(let xx=x+8;xx<x+w;xx+=19)rect(xx,y-h-11,12,1,'#777c6c')}
-rect(x,y-3,w,3,'#696b59');}
-function tree(o){let {x,y,s}=o;ellipse(x+3,y+3,15*s,5*s,'#5c6546');rect(x-2*s,y-42*s,5*s,42*s,'#6a5942');rect(x-1*s,y-39*s,1*s,38*s,'#9a7951');let layers=[[-19,-48,20], [16,-49,19],[-9,-70,24],[8,-79,19]];for(let [ox,oy,r] of layers){ellipse(x+ox*s,y+oy*s,r*s,r*.8*s,'#455c39');for(let i=0;i<24;i++){let a=rnd()*Math.PI*2,rr=Math.sqrt(rnd());let xx=x+(ox+Math.cos(a)*rr*r)*s,yy=y+(oy+Math.sin(a)*rr*r*.8)*s;rect(xx,yy,2*s,2*s,['#536744','#62764a','#788453','#88905d'][i%4])}}}
-function draw(){ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);rect(0,0,sw,sh,'#3f4a36');ctx.save();ctx.translate(sw/2,sh/2);ctx.scale(zoom,zoom);ctx.translate(-cx,-cy);ctx.imageSmoothingEnabled=false;ground();seed=4455;for(let o of objects){if(Math.abs(o.x-cx)>sw/zoom/2+400||Math.abs(o.y-cy)>sh/zoom/2+400)continue;if(o.kind==='tree')tree(o);else if(o.kind==='house')house(o);else{ellipse(o.x+24,o.y+15,27,5,'#4e5547');rect(o.x,o.y,48,14,'#8a8170');rect(o.x+5,o.y-7,30,8,'#9b9280');rect(o.x+10,o.y-5,10,5,'#53665f');rect(o.x+23,o.y-5,8,5,'#53665f');rect(o.x+5,o.y+12,9,4,'#363d36');rect(o.x+34,o.y+12,9,4,'#363d36')}}ctx.restore()}
-function resize(){sw=canvas.clientWidth;sh=canvas.clientHeight;canvas.width=sw*devicePixelRatio;canvas.height=sh*devicePixelRatio;draw()}function clamp(){cx=Math.max(0,Math.min(W,cx));cy=Math.max(0,Math.min(H,cy))}function scale(n){zoom=Math.max(.35,Math.min(3,zoom*n));draw()}let drag=null;canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cy];canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag)return;cx=drag[2]-(e.clientX-drag[0])/zoom;cy=drag[3]-(e.clientY-drag[1])/zoom;clamp();draw()};canvas.onpointerup=canvas.onpointercancel=()=>drag=null;canvas.onwheel=e=>{e.preventDefault();scale(e.deltaY<0?1.15:1/1.15)};document.querySelector('#plus').onclick=()=>scale(1.3);document.querySelector('#minus').onclick=()=>scale(1/1.3);document.querySelector('#home').onclick=()=>{cx=1600;cy=1200;zoom=1;draw()};window.onresize=resize;window.klipovsk={objects,occupied,validate(){let hits=[];for(let i=0;i<occupied.length;i++)for(let j=i+1;j<occupied.length;j++)if(!(occupied[i].road&&occupied[j].road)&&intersects(occupied[i],occupied[j]))hits.push([i,j]);return hits}};resize();
-</script></body></html>
+function drawGrid(){if(!showGrid)return;ctx.save();ctx.lineWidth=1;for(let x=0;x<=WORLD.w;x+=WORLD.cell){ctx.strokeStyle=x%100===0?'#dce0c0a0':'#dce0c055';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,WORLD.h);ctx.stroke()}for(let y=0;y<=WORLD.h;y+=WORLD.cell){ctx.strokeStyle=y%100===0?'#dce0c0a0':'#dce0c055';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(WORLD.w,y);ctx.stroke()}ctx.restore()}
+function drawRoads(){for(const r of roads){line(r.points,'#454a43',r.width+14);line(r.points,'#aaa68e',r.width+8);line(r.points,r.kind==='main'?'#565b54':'#686b61',r.width);line(r.points,'#77796c',r.width-5);if(r.kind==='main')line(r.points,'#c4bfa7',2,[18,20]);}}
+function drawDistricts(){if(!showDistricts)return;for(const d of districts){ctx.save();path(d.poly,true);ctx.strokeStyle='#f0d48b';ctx.lineWidth=3;ctx.setLineDash([18,12]);ctx.stroke();ctx.setLineDash([]);let xs=d.poly.map(p=>p[0]),ys=d.poly.map(p=>p[1]);let x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#263329d9';ctx.strokeStyle='#e7e1c8';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x-76,y-23,152,46,16);ctx.fill();ctx.stroke();ctx.fillStyle='#f2ecd8';ctx.fillText(d.id,x,y);ctx.restore()}}
+function drawBoundary(){line([...cityBoundary,cityBoundary[0]],'#e4d7a4',5,[18,12])}
+function drawScale(){ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);const px=sw-220,py=sh-30,bar=100*4*view.zoom;ctx.fillStyle='#eee9d8';ctx.font='12px system-ui';ctx.fillText('0',px,py-8);ctx.fillText('100 м',px+bar-32,py-8);ctx.fillRect(px,py,bar,3);ctx.fillRect(px,py-4,2,11);ctx.fillRect(px+bar-2,py-4,2,11);ctx.restore()}
+function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,sw,sh);ctx.fillStyle='#202820';ctx.fillRect(0,0,sw,sh);ctx.save();ctx.translate(sw/2,sh/2);ctx.scale(view.zoom,view.zoom);ctx.translate(-view.x,-view.y);drawGround();drawGrid();drawRoads();drawBoundary();drawDistricts();ctx.restore();drawScale()}
+function screenToWorld(sx,sy){return {x:(sx-sw/2)/view.zoom+view.x,y:(sy-sh/2)/view.zoom+view.y}}
+function clamp(){view.x=Math.max(0,Math.min(WORLD.w,view.x));view.y=Math.max(0,Math.min(WORLD.h,view.y))}
+function zoomAt(factor,sx=sw/2,sy=sh/2){const before=screenToWorld(sx,sy);view.zoom=Math.max(.18,Math.min(4,view.zoom*factor));const after=screenToWorld(sx,sy);view.x+=before.x-after.x;view.y+=before.y-after.y;clamp();draw()}
+canvas.addEventListener('pointerdown',e=>{drag={sx:e.clientX,sy:e.clientY,x:view.x,y:view.y,moved:false};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;view.x=drag.x-dx/view.zoom;view.y=drag.y-dy/view.zoom;clamp();draw()});
+canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const p=screenToWorld(e.clientX,e.clientY);const gx=Math.floor(p.x/WORLD.cell),gy=Math.floor(p.y/WORLD.cell);const mx=(p.x/4).toFixed(1),my=(p.y/4).toFixed(1);document.getElementById('status').textContent=`Координаты: X ${mx} м · Y ${my} м · Ячейка: ${gx}, ${gy} · Размер ячейки: 5 × 5 м`}drag=null});
+canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
+document.getElementById('grid').onclick=e=>{showGrid=!showGrid;e.currentTarget.classList.toggle('active',showGrid);draw()};document.getElementById('districts').onclick=e=>{showDistricts=!showDistricts;e.currentTarget.classList.toggle('active',showDistricts);draw()};document.getElementById('zoomIn').onclick=()=>zoomAt(1.25);document.getElementById('zoomOut').onclick=()=>zoomAt(1/1.25);document.getElementById('home').onclick=()=>{view={x:1600,y:1200,zoom:.72};draw()};
+window.addEventListener('resize',resize);
+window.klipovskMap={world:{...WORLD},roads,districts,cityBoundary,getView:()=>({...view})};
+resize();
+})();
+</script>
+</body>
+</html>
